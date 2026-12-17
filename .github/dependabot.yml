@@ -1,0 +1,28 @@
+version: 2
+updates:
+  # Covers the workflows and the root action.yml.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Wait a week after a release, so a compromised version is likely caught before it lands.
+    cooldown:
+      default-days: 7
+    groups:
+      # CodeQL refuses a workflow whose init and analyze steps differ in version.
+      codeql-action:
+        patterns: ["github/codeql-action*"]
+    commit-message:
+      prefix: "ci"
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns: ["*"]
+    commit-message:
+      prefix: "build"

@@ -1,6 +1,6 @@
-# git-wrapped
+# Year in Code card
 
-git-wrapped is a GitHub Action that renders a yearly recap card of your GitHub activity and keeps your profile README on the current year. It reads your data with your own token, so the card counts private and organization repositories that public-only services miss. When a year ends, it saves that year's final card to an archive folder and links it from the README.
+Year in Code card is a GitHub Action that renders a yearly recap card of your GitHub activity and keeps your profile README on the current year. It reads your data with your own token, so the card counts private and organization repositories that public-only services miss. When a year ends, it saves that year's final card to an archive folder and links it from the README.
 
 ![Example card](docs/example.png)
 
@@ -15,24 +15,24 @@ The card shows:
 
 ## Setup
 
-1. Create a [classic personal access token](https://github.com/settings/tokens/new?scopes=repo,read:org,read:user&description=git-wrapped) with the `repo`, `read:org`, and `read:user` scopes. Without `read:user`, GitHub hides your private contributions from the token even though `repo` can read the repositories, so the action stops with an error rather than publish a public-only card. If an organization uses SAML single sign-on, authorize the token for it. A fine-grained token covers only one owner, so it misses repositories outside that owner.
+1. Create a [classic personal access token](https://github.com/settings/tokens/new?scopes=repo,read:org,read:user&description=year-in-code) with the `repo`, `read:org`, and `read:user` scopes. Without `read:user`, GitHub hides your private contributions from the token even though `repo` can read the repositories, so the action stops with an error rather than publish a public-only card. If an organization uses SAML single sign-on, authorize the token for it. A fine-grained token covers only one owner, so it misses repositories outside that owner.
 2. Save it as a repository secret in your profile repository:
 
    ```sh
-   gh secret set GIT_WRAPPED_TOKEN --repo <you>/<you>
+   gh secret set YEAR_IN_CODE_TOKEN --repo <you>/<you>
    ```
 
 3. Add an empty block for the current year to your README. The action fills it in:
 
    ```markdown
-   <!-- git-wrapped:start year=2026 -->
-   <!-- git-wrapped:end -->
+   <!-- year-in-code:start year=2026 -->
+   <!-- year-in-code:end -->
    ```
 
-4. Add `.github/workflows/git-wrapped.yml`:
+4. Add `.github/workflows/year-in-code.yml`:
 
    ```yaml
-   name: git-wrapped
+   name: year-in-code
 
    on:
      schedule:
@@ -42,7 +42,7 @@ The card shows:
    permissions:
      contents: write
 
-   concurrency: git-wrapped
+   concurrency: year-in-code
 
    jobs:
      update:
@@ -51,19 +51,19 @@ The card shows:
        steps:
          - uses: actions/checkout@v7
 
-         - uses: mjspeck/git-wrapped@v1
+         - uses: mjspeck/year-in-code@v1
            with:
-             token: ${{ secrets.GIT_WRAPPED_TOKEN }}
+             token: ${{ secrets.YEAR_IN_CODE_TOKEN }}
              theme: teal
              timezone: America/Los_Angeles
-             output: dist/git-wrapped.png
+             output: dist/year-in-code.png
              readme: README.md
-             image-url: https://raw.githubusercontent.com/${{ github.repository }}/git-wrapped/git-wrapped.png
+             image-url: https://raw.githubusercontent.com/${{ github.repository }}/year-in-code/year-in-code.png
 
-         - name: Publish the current card to the git-wrapped branch
+         - name: Publish the current card to the year-in-code branch
            uses: crazy-max/ghaction-github-pages@v5
            with:
-             target_branch: git-wrapped
+             target_branch: year-in-code
              build_dir: dist
            env:
              GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -75,25 +75,25 @@ The card shows:
              if git diff --cached --quiet; then exit 0; fi
              git config user.name "github-actions[bot]"
              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-             git commit -m "Update git-wrapped README block"
+             git commit -m "Update year-in-code README block"
              git push
    ```
 
-5. Run the workflow once from the Actions tab, or with `gh workflow run git-wrapped.yml`.
+5. Run the workflow once from the Actions tab, or with `gh workflow run year-in-code.yml`.
 
-The daily card goes to its own `git-wrapped` branch, which the publish step replaces on each run. Your default branch gets a commit only when the year changes.
+The daily card goes to its own `year-in-code` branch, which the publish step replaces on each run. Your default branch gets a commit only when the year changes.
 
 ## Inputs
 
 | Input | Default | Description |
 | --- | --- | --- |
 | `token` | required | Classic personal access token. The card shows what this token's owner can see. |
-| `output` | `git-wrapped.png` | Path for the rendered PNG. |
+| `output` | `year-in-code.png` | Path for the rendered PNG. |
 | `theme` | `teal` | Accent colour: `teal`, `violet`, `sky`, `rose`, `green`, or `amber`, or any `#RRGGBB` hex code. |
 | `colors` | empty | Per-component colour overrides, one `key=#RRGGBB` per line. See [Colours](#colours). |
 | `timezone` | `UTC` | IANA time zone for year boundaries and commit hours. |
 | `year` | current year | Year to render. |
-| `readme` | empty | README with a git-wrapped block to keep on the current year. Leave empty to only render. |
+| `readme` | empty | README with a year-in-code block to keep on the current year. Leave empty to only render. |
 | `image-url` | empty | URL the README block shows for the current card. Required with `readme`. |
 | `archive-dir` | `archive` | Directory for each finished year's final card. |
 
@@ -102,9 +102,9 @@ The daily card goes to its own `git-wrapped` branch, which the publish step repl
 By default the card is monochrome: `theme` picks one accent, and the heatmap, language bars, and highlights are shades of it. To use other colours, set any component with the `colors` input. Keys you leave out keep their theme colour.
 
 ```yaml
-- uses: mjspeck/git-wrapped@v1
+- uses: mjspeck/year-in-code@v1
   with:
-    token: ${{ secrets.GIT_WRAPPED_TOKEN }}
+    token: ${{ secrets.YEAR_IN_CODE_TOKEN }}
     theme: violet
     colors: |
       language-1=#3572A5
@@ -138,15 +138,15 @@ The heatmap quartiles and language bars are blends of `accent` into `background`
 
 ## Year rollover
 
-The README block records the year it shows. On the first run of a new year, the action renders the final card for each year between that one and the current year into `archive/git-wrapped-YYYY.png`. It then points the block at the new year and adds a "Past years" line that links the archived cards. A missed run on New Year's Day is fine: the next run archives every finished year it finds.
+The README block records the year it shows. On the first run of a new year, the action renders the final card for each year between that one and the current year into `archive/year-in-code-YYYY.png`. It then points the block at the new year and adds a "Past years" line that links the archived cards. A missed run on New Year's Day is fine: the next run archives every finished year it finds.
 
 ## Run it locally
 
 You need [uv](https://docs.astral.sh/uv/). The script declares its own dependencies:
 
 ```sh
-GITHUB_TOKEN=$(gh auth token) ./git_wrapped.py --theme violet --tz America/Los_Angeles --out card.png
-GITHUB_TOKEN=$(gh auth token) ./git_wrapped.py --theme '#F97316' --year 2025 --out card-2025.png
+GITHUB_TOKEN=$(gh auth token) ./year_in_code.py --theme violet --tz America/Los_Angeles --out card.png
+GITHUB_TOKEN=$(gh auth token) ./year_in_code.py --theme '#F97316' --year 2025 --out card-2025.png
 ```
 
 Run the tests with `uv run pytest` and the linter with `uv run ruff check`.

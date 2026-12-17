@@ -1,0 +1,25 @@
+name: Dependency audit
+
+# Pull requests get dependency review; this catches advisories published later
+# against the dependencies already locked.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Export the locked dependencies
+        run: uv export --frozen --all-groups --no-hashes --no-emit-project -o requirements-audit.txt
+      - run: uvx pip-audit@2.10.1 --requirement requirements-audit.txt --no-deps --disable-pip

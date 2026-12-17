@@ -1,4 +1,4 @@
-name: git-wrapped year card
+name: Year in Code card
 description: Render a yearly recap card of your GitHub activity, private repositories included, and keep a README block on the current year.
 author: mjspeck
 branding:
@@ -11,7 +11,7 @@ inputs:
     required: true
   output:
     description: Path for the rendered PNG.
-    default: git-wrapped.png
+    default: year-in-code.png
   theme:
     description: "Accent colour: teal, violet, sky, rose, green, or amber, or any #RRGGBB hex code."
     default: teal
@@ -25,7 +25,7 @@ inputs:
     description: Year to render. Defaults to the current year in `timezone`.
     default: ""
   readme:
-    description: README holding a `<!-- git-wrapped:start year=YYYY -->` block to keep on the current year. Leave empty to only render.
+    description: README holding a `<!-- year-in-code:start year=YYYY -->` block to keep on the current year. Leave empty to only render.
     default: ""
   image-url:
     description: URL the README block shows for the current card. Required with `readme`.
@@ -37,7 +37,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: astral-sh/setup-uv@v7
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         # The calling repository has no uv lock file to key a cache on.
         enable-cache: false
@@ -59,4 +59,4 @@ runs:
         if [ -n "$COLORS" ]; then args+=(--color "$COLORS"); fi
         if [ -n "$YEAR" ]; then args+=(--year "$YEAR"); fi
         if [ -n "$README" ]; then args+=(--readme "$README" --image-url "$IMAGE_URL"); fi
-        uv run --script "$GITHUB_ACTION_PATH/git_wrapped.py" "${args[@]}"
+        uv run --script "$GITHUB_ACTION_PATH/year_in_code.py" "${args[@]}"
