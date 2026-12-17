@@ -15,7 +15,7 @@ The card shows:
 
 ## Setup
 
-1. Create a [classic personal access token](https://github.com/settings/tokens/new?scopes=repo,read:org&description=git-wrapped) with the `repo` and `read:org` scopes. If an organization uses SAML single sign-on, authorize the token for it. A fine-grained token covers only one owner, so it misses repositories outside that owner.
+1. Create a [classic personal access token](https://github.com/settings/tokens/new?scopes=repo,read:org,read:user&description=git-wrapped) with the `repo`, `read:org`, and `read:user` scopes. Without `read:user`, GitHub hides your private contributions from the token even though `repo` can read the repositories, so the action stops with an error rather than publish a public-only card. If an organization uses SAML single sign-on, authorize the token for it. A fine-grained token covers only one owner, so it misses repositories outside that owner.
 2. Save it as a repository secret in your profile repository:
 
    ```sh

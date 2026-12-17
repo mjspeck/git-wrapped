@@ -7,7 +7,7 @@
 
 The token owner's view includes private and organization repositories, so the
 card counts work that public-only services miss. Use a classic personal access
-token with the `repo` and `read:org` scopes.
+token with the `repo`, `read:org`, and `read:user` scopes.
 
     GITHUB_TOKEN=$(gh auth token) ./git_wrapped.py --theme teal --out card.png
 
@@ -33,6 +33,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from email.message import Message
 from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -105,7 +106,7 @@ class Stats:
 # ---------------------------------------------------------------- data
 
 
-def request(url: str, token: str, body: dict | None = None) -> tuple[bytes, str]:
+def request(url: str, token: str, body: dict | None = None) -> tuple[bytes, Message]:
     req = urllib.request.Request(
         url,
         data=json.dumps(body).encode() if body is not None else None,
@@ -116,7 +117,7 @@ def request(url: str, token: str, body: dict | None = None) -> tuple[bytes, str]
         },
     )
     with urllib.request.urlopen(req, timeout=60) as resp:
-        return resp.read(), resp.headers.get("Link", "")
+        return resp.read(), resp.headers
 
 
 def graphql(token: str, variables: dict) -> dict:
@@ -127,8 +128,20 @@ def graphql(token: str, variables: dict) -> dict:
     return payload["data"]
 
 
+def scope_error(scopes: str | None) -> str | None:
+    """Explain a classic token's missing scope; fine-grained tokens send no scope header."""
+    if scopes is None:
+        return None
+    if {s.strip() for s in scopes.split(",")} & {"user", "read:user"}:
+        return None
+    return ("the token lacks the read:user scope, so GitHub hides your private contributions from it "
+            "and the card would show public activity only. Add read:user to the token; its value stays the same.")
+
+
 def viewer_login(token: str) -> str:
-    raw, _ = request(f"{API}/user", token)
+    raw, headers = request(f"{API}/user", token)
+    if error := scope_error(headers.get("X-OAuth-Scopes")):
+        raise SystemExit(error)
     return json.loads(raw)["login"]
 
 
@@ -143,8 +156,9 @@ def commit_times(token: str, repo: str, login: str, since: datetime, until: date
     url: str | None = f"{API}/repos/{repo}/commits?{query}"
     times = []
     while url:
-        raw, link = request(url, token)
+        raw, headers = request(url, token)
         times += [datetime.fromisoformat(c["commit"]["author"]["date"]) for c in json.loads(raw)]
+        link = headers.get("Link", "")
         url = next((m.group(1) for m in re.finditer(r'<([^>]+)>; rel="next"', link)), None)
     return times
 
