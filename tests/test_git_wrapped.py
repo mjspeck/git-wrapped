@@ -28,6 +28,16 @@ def test_archetype_boundaries(hour, label):
     assert gw.archetype(hour) == label
 
 
+@pytest.mark.parametrize("scopes", [None, "repo, read:org, read:user", "user, repo", "read:user"])
+def test_scope_error_accepts_tokens_that_can_see_private_contributions(scopes):
+    assert gw.scope_error(scopes) is None
+
+
+@pytest.mark.parametrize("scopes", ["repo, read:org", "", "repo, user:email"])
+def test_scope_error_rejects_classic_tokens_without_read_user(scopes):
+    assert "read:user" in gw.scope_error(scopes)
+
+
 def test_mix_blends_each_channel():
     assert gw.mix("#000000", "#FFFFFF", 0.5) == "#808080"
     assert gw.mix("#102030", "#2DD4BF", 0) == "#102030"
