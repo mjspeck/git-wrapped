@@ -8,7 +8,7 @@ The card covers one calendar year. When the year changes, the README must move t
 
 ## Decision
 
-The README block starts with `<!-- git-wrapped:start year=YYYY -->`, which records the year the README shows. On each run, the script compares that year with the current year in the configured time zone. It renders a final card for every finished year that has no file in the archive directory, then rewrites the block for the current year and links the archived cards. The daily card goes to a separate branch that the workflow replaces on each run, so the default branch changes only at rollover.
+The README block starts with `<!-- year-in-code:start year=YYYY -->`, which records the year the README shows. On each run, the script compares that year with the current year in the configured time zone. It renders a final card for every finished year that has no file in the archive directory, then rewrites the block for the current year and links the archived cards. The daily card goes to a separate branch that the workflow replaces on each run, so the default branch changes only at rollover.
 
 ## Alternatives
 

@@ -1,5 +1,5 @@
 [project]
-name = "git-wrapped"
+name = "year-in-code"
 version = "1.0.0"
 description = "Yearly GitHub recap card for your profile README, private repositories included"
 requires-python = ">=3.12"
@@ -18,4 +18,7 @@ pythonpath = ["."]
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]

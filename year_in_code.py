@@ -9,12 +9,12 @@ The token owner's view includes private and organization repositories, so the
 card counts work that public-only services miss. Use a classic personal access
 token with the `repo`, `read:org`, and `read:user` scopes.
 
-    GITHUB_TOKEN=$(gh auth token) ./git_wrapped.py --theme teal --out card.png
+    GITHUB_TOKEN=$(gh auth token) ./year_in_code.py --theme teal --out card.png
 
 --theme takes a preset name or any #RRGGBB accent colour.
 
 With --readme, the script also keeps the README block between the
-`<!-- git-wrapped:start year=YYYY -->` and `<!-- git-wrapped:end -->` markers
+`<!-- year-in-code:start year=YYYY -->` and `<!-- year-in-code:end -->` markers
 on the current year. When the year in the marker is older than the current
 year, it first renders the final card for each finished year into --archive-dir.
 """
@@ -107,16 +107,19 @@ class Stats:
 
 
 def request(url: str, token: str, body: dict | None = None) -> tuple[bytes, Message]:
-    req = urllib.request.Request(
+    # URLs come from the GitHub API, including the avatar URL; refuse anything but HTTPS.
+    if not url.startswith("https://"):
+        raise SystemExit(f"refusing non-HTTPS URL {url!r}")
+    req = urllib.request.Request(  # noqa: S310 - scheme checked above
         url,
         data=json.dumps(body).encode() if body is not None else None,
         headers={
             "Authorization": f"Bearer {token}",
             "Accept": "application/vnd.github+json",
-            "User-Agent": "git-wrapped",
+            "User-Agent": "year-in-code",
         },
     )
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310 - scheme checked above
         return resp.read(), resp.headers
 
 
@@ -480,28 +483,28 @@ def render(stats: Stats, p: dict[str, str]) -> Image.Image:
 
 # ---------------------------------------------------------------- README
 
-BLOCK_RE = re.compile(r"<!-- git-wrapped:start year=(\d{4}) -->.*?<!-- git-wrapped:end -->", re.S)
+BLOCK_RE = re.compile(r"<!-- year-in-code:start year=(\d{4}) -->.*?<!-- year-in-code:end -->", re.S)
 
 
 def archive_path(archive_dir: Path, year: int) -> Path:
-    return archive_dir / f"git-wrapped-{year}.png"
+    return archive_dir / f"year-in-code-{year}.png"
 
 
 def readme_block(year: int, image_url: str, archive_dir: Path, readme: Path) -> str:
     lines = [
-        f"<!-- git-wrapped:start year={year} -->",
+        f"<!-- year-in-code:start year={year} -->",
         f'<img alt="My {year} on GitHub" src="{image_url}">',
     ]
     past = sorted(
-        (int(m.group(1)), p) for p in archive_dir.glob("git-wrapped-*.png")
-        if (m := re.fullmatch(r"git-wrapped-(\d{4})\.png", p.name))
+        (int(m.group(1)), p) for p in archive_dir.glob("year-in-code-*.png")
+        if (m := re.fullmatch(r"year-in-code-(\d{4})\.png", p.name))
     )
     if past:
         links = " · ".join(
             f"[{y}]({os.path.relpath(p, readme.parent)})" for y, p in reversed(past)
         )
         lines += ["", f"Past years: {links}"]
-    lines.append("<!-- git-wrapped:end -->")
+    lines.append("<!-- year-in-code:end -->")
     return "\n".join(lines)
 
 
@@ -511,7 +514,7 @@ def update_readme(readme: Path, year: int, image_url: str, archive_dir: Path,
     text = readme.read_text()
     match = BLOCK_RE.search(text)
     if not match:
-        raise SystemExit(f"{readme} has no <!-- git-wrapped:start year=YYYY --> block")
+        raise SystemExit(f"{readme} has no <!-- year-in-code:start year=YYYY --> block")
     for past in range(int(match.group(1)), year):
         final = archive_path(archive_dir, past)
         if not final.exists():
@@ -536,7 +539,7 @@ def main() -> None:
     parser.add_argument("--color", action="append", default=[], metavar="KEY=#RRGGBB",
                         help="override one component's colour; repeatable, and one value may hold several lines. "
                              f"Keys: {', '.join(COLOR_KEYS)}")
-    parser.add_argument("--readme", type=Path, help="README whose git-wrapped block to keep current")
+    parser.add_argument("--readme", type=Path, help="README whose year-in-code block to keep current")
     parser.add_argument("--archive-dir", type=Path, default=Path("archive"), help="where final yearly cards go")
     parser.add_argument("--image-url", help="URL the README block shows for the current card (required with --readme)")
     args = parser.parse_args()
