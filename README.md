@@ -1,5 +1,7 @@
 # Year in Code card
 
+[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-Year%20in%20Code%20card-blue?logo=github)](https://github.com/marketplace/actions/year-in-code-card)
+
 Year in Code card is a GitHub Action that renders a yearly recap card of your GitHub activity and keeps your profile README on the current year. It reads your data with your own token, so the card counts private and organization repositories that public-only services miss. When a year ends, it saves that year's final card to an archive folder and links it from the README.
 
 ![Example card](docs/example.png)
