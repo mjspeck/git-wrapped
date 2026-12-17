@@ -1,3 +1,123 @@
 # git-wrapped
 
-A yearly recap card of your GitHub activity, private repositories included.
+git-wrapped is a GitHub Action that renders a yearly recap card of your GitHub activity and keeps your profile README on the current year. It reads your data with your own token, so the card counts private and organization repositories that public-only services miss. When a year ends, it saves that year's final card to an archive folder and links it from the README.
+
+![Example card](docs/example.png)
+
+The card shows:
+
+- your commits and the number of repositories they landed in, plus total contributions;
+- pull requests you authored that merged during the year;
+- your longest daily contribution streak;
+- your best month and best weekday by commit count;
+- your top five languages, weighted by how much you committed to each repository;
+- your commits by hour of day, with a label for your peak hour.
+
+## Setup
+
+1. Create a [classic personal access token](https://github.com/settings/tokens/new?scopes=repo,read:org&description=git-wrapped) with the `repo` and `read:org` scopes. If an organization uses SAML single sign-on, authorize the token for it. A fine-grained token covers only one owner, so it misses repositories outside that owner.
+2. Save it as a repository secret in your profile repository:
+
+   ```sh
+   gh secret set GIT_WRAPPED_TOKEN --repo <you>/<you>
+   ```
+
+3. Add an empty block for the current year to your README. The action fills it in:
+
+   ```markdown
+   <!-- git-wrapped:start year=2026 -->
+   <!-- git-wrapped:end -->
+   ```
+
+4. Add `.github/workflows/git-wrapped.yml`:
+
+   ```yaml
+   name: git-wrapped
+
+   on:
+     schedule:
+       - cron: "0 10 * * *"
+     workflow_dispatch:
+
+   permissions:
+     contents: write
+
+   concurrency: git-wrapped
+
+   jobs:
+     update:
+       runs-on: ubuntu-latest
+       timeout-minutes: 15
+       steps:
+         - uses: actions/checkout@v7
+
+         - uses: mjspeck/git-wrapped@v1
+           with:
+             token: ${{ secrets.GIT_WRAPPED_TOKEN }}
+             theme: teal
+             timezone: America/Los_Angeles
+             output: dist/git-wrapped.png
+             readme: README.md
+             image-url: https://raw.githubusercontent.com/${{ github.repository }}/git-wrapped/git-wrapped.png
+
+         - name: Publish the current card to the git-wrapped branch
+           uses: crazy-max/ghaction-github-pages@v5
+           with:
+             target_branch: git-wrapped
+             build_dir: dist
+           env:
+             GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+         - name: Commit README and archive changes
+           run: |
+             git add README.md
+             if [ -d archive ]; then git add archive; fi
+             if git diff --cached --quiet; then exit 0; fi
+             git config user.name "github-actions[bot]"
+             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+             git commit -m "Update git-wrapped README block"
+             git push
+   ```
+
+5. Run the workflow once from the Actions tab, or with `gh workflow run git-wrapped.yml`.
+
+The daily card goes to its own `git-wrapped` branch, which the publish step replaces on each run. Your default branch gets a commit only when the year changes.
+
+## Inputs
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `token` | required | Classic personal access token. The card shows what this token's owner can see. |
+| `output` | `git-wrapped.png` | Path for the rendered PNG. |
+| `theme` | `teal` | Accent colour: `teal`, `violet`, `sky`, `rose`, `green`, or `amber`, or any `#RRGGBB` hex code. |
+| `timezone` | `UTC` | IANA time zone for year boundaries and commit hours. |
+| `year` | current year | Year to render. |
+| `readme` | empty | README with a git-wrapped block to keep on the current year. Leave empty to only render. |
+| `image-url` | empty | URL the README block shows for the current card. Required with `readme`. |
+| `archive-dir` | `archive` | Directory for each finished year's final card. |
+
+## Year rollover
+
+The README block records the year it shows. On the first run of a new year, the action renders the final card for each year between that one and the current year into `archive/git-wrapped-YYYY.png`. It then points the block at the new year and adds a "Past years" line that links the archived cards. A missed run on New Year's Day is fine: the next run archives every finished year it finds.
+
+## Run it locally
+
+You need [uv](https://docs.astral.sh/uv/). The script declares its own dependencies:
+
+```sh
+GITHUB_TOKEN=$(gh auth token) ./git_wrapped.py --theme violet --tz America/Los_Angeles --out card.png
+GITHUB_TOKEN=$(gh auth token) ./git_wrapped.py --theme '#F97316' --year 2025 --out card-2025.png
+```
+
+Run the tests with `uv run pytest` and the linter with `uv run ruff check`.
+
+## Data sources and limits
+
+- Commits, repositories, contributions, the streak, and languages come from the GraphQL `contributionsCollection`. These are the numbers on your GitHub profile. GitHub counts a commit only after it reaches a repository's default branch, and only if its author email is linked to your account.
+- Merged pull requests come from a search for `is:pr author:<you> merged:<year>`.
+- Best month, best weekday, and commits by hour use commit timestamps from the REST commits API, converted to `timezone`. That API can return slightly fewer commits than the GraphQL total, so these charts reflect most of your commits rather than all of them.
+- Languages weight each repository's language byte counts by your commits there.
+
+## Licence
+
+The code is MIT licensed. The fonts in `fonts/` (Archivo Black, JetBrains Mono, Space Grotesk) are under the SIL Open Font License; see the `OFL-*.txt` files.
