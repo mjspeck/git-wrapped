@@ -7,7 +7,7 @@
 
 The token owner's view includes private and organization repositories, so the
 card counts work that public-only services miss. Use a classic personal access
-token with the `repo` and `read:org` scopes.
+token with the `repo`, `read:org`, and `read:user` scopes.
 
     GITHUB_TOKEN=$(gh auth token) ./git_wrapped.py --theme teal --out card.png
 
@@ -63,6 +63,7 @@ query($from: DateTime!, $to: DateTime!, $mergedQuery: String!) {
     avatarUrl(size: 160)
     contributionsCollection(from: $from, to: $to) {
       totalCommitContributions
+      restrictedContributionsCount
       totalRepositoriesWithContributedCommits
       contributionCalendar {
         totalContributions
@@ -175,6 +176,10 @@ def fetch(token: str, year: int, tz: ZoneInfo) -> Stats:
         for week in coll["contributionCalendar"]["weeks"]
     ]
     by_repo = coll["commitContributionsByRepository"]
+    if hidden := coll["restrictedContributionsCount"]:
+        prefix = "::warning::" if os.environ.get("GITHUB_ACTIONS") else "warning: "
+        print(f"{prefix}{year}: {hidden:,} contributions are hidden from this token. If that is most of your "
+              "activity, add the read:user scope; otherwise they are in repositories the token cannot read.")
 
     weights: Counter[str] = Counter()
     for item in by_repo:

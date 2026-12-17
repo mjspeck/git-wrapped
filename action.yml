@@ -7,7 +7,7 @@ branding:
 
 inputs:
   token:
-    description: Classic personal access token with the `repo` and `read:org` scopes. The card shows what this token's owner can see.
+    description: Classic personal access token with the `repo`, `read:org`, and `read:user` scopes. The card shows what this token's owner can see.
     required: true
   output:
     description: Path for the rendered PNG.
@@ -38,6 +38,9 @@ runs:
   using: composite
   steps:
     - uses: astral-sh/setup-uv@v7
+      with:
+        # The calling repository has no uv lock file to key a cache on.
+        enable-cache: false
 
     - name: Render card
       shell: bash

@@ -8,7 +8,7 @@ Hosted "wrapped" services read only public data, so they miss private and organi
 
 ## Decision
 
-The action takes a classic personal access token with the `repo` and `read:org` scopes. It reads the GraphQL `viewer.contributionsCollection` for the year's commits, contribution calendar, repositories, and per-repository language bytes. It counts merged pull requests with a GraphQL search. It reads commit timestamps from the REST commits API for each repository, which gives the hour-of-day, weekday, and month charts.
+The action takes a classic personal access token with the `repo`, `read:org`, and `read:user` scopes. Without `read:user`, `contributionsCollection` reports the owner's private contributions only as `restrictedContributionsCount`, even when `repo` can read those repositories. It reads the GraphQL `viewer.contributionsCollection` for the year's commits, contribution calendar, repositories, and per-repository language bytes. It counts merged pull requests with a GraphQL search. It reads commit timestamps from the REST commits API for each repository, which gives the hour-of-day, weekday, and month charts.
 
 ## Alternatives
 
