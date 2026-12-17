@@ -1,5 +1,5 @@
 name: Year in Code card
-description: Render a yearly recap card of your GitHub activity, private repositories included, and keep a README block on the current year.
+description: Render a yearly GitHub recap card, private repos included, and keep your profile README on the current year.
 author: mjspeck
 branding:
   icon: calendar
