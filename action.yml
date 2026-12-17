@@ -1,0 +1,59 @@
+name: git-wrapped year card
+description: Render a yearly recap card of your GitHub activity, private repositories included, and keep a README block on the current year.
+author: mjspeck
+branding:
+  icon: calendar
+  color: green
+
+inputs:
+  token:
+    description: Classic personal access token with the `repo` and `read:org` scopes. The card shows what this token's owner can see.
+    required: true
+  output:
+    description: Path for the rendered PNG.
+    default: git-wrapped.png
+  theme:
+    description: "Accent colour: teal, violet, sky, rose, green, or amber, or any #RRGGBB hex code."
+    default: teal
+  colors:
+    description: "Per-component colour overrides, one `key=#RRGGBB` per line, applied on top of `theme`. See the README for the keys."
+    default: ""
+  timezone:
+    description: IANA time zone for year boundaries and commit hours, for example America/Los_Angeles.
+    default: UTC
+  year:
+    description: Year to render. Defaults to the current year in `timezone`.
+    default: ""
+  readme:
+    description: README holding a `<!-- git-wrapped:start year=YYYY -->` block to keep on the current year. Leave empty to only render.
+    default: ""
+  image-url:
+    description: URL the README block shows for the current card. Required with `readme`.
+    default: ""
+  archive-dir:
+    description: Directory for each finished year's final card, used with `readme`.
+    default: archive
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v7
+
+    - name: Render card
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        OUTPUT: ${{ inputs.output }}
+        THEME: ${{ inputs.theme }}
+        COLORS: ${{ inputs.colors }}
+        TIMEZONE: ${{ inputs.timezone }}
+        YEAR: ${{ inputs.year }}
+        README: ${{ inputs.readme }}
+        IMAGE_URL: ${{ inputs.image-url }}
+        ARCHIVE_DIR: ${{ inputs.archive-dir }}
+      run: |
+        args=(--out "$OUTPUT" --theme "$THEME" --tz "$TIMEZONE" --archive-dir "$ARCHIVE_DIR")
+        if [ -n "$COLORS" ]; then args+=(--color "$COLORS"); fi
+        if [ -n "$YEAR" ]; then args+=(--year "$YEAR"); fi
+        if [ -n "$README" ]; then args+=(--readme "$README" --image-url "$IMAGE_URL"); fi
+        uv run --script "$GITHUB_ACTION_PATH/git_wrapped.py" "${args[@]}"
