@@ -8,7 +8,7 @@ GitHub shows README images through its image proxy. An SVG there cannot load web
 
 ## Decision
 
-The script draws the card with Pillow at twice the 1200 × 630 layout size and saves a PNG. It bundles Archivo Black, JetBrains Mono, and Space Grotesk under the SIL Open Font License in `fonts/`. Colours derive from one accent: a preset theme name or any `#RRGGBB` value.
+The script draws the card with Pillow at twice the 1200 × 630 layout size and saves a PNG. It bundles Archivo Black, JetBrains Mono, and Space Grotesk under the SIL Open Font License in `fonts/`. By default, colours derive from one accent: a preset theme name or any `#RRGGBB` value. Every component also has a named colour key that the user can override.
 
 ## Alternatives
 

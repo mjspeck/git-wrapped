@@ -224,14 +224,6 @@ def archetype(peak_hour: int) -> str:
 
 W, H, S = 1200, 630, 2  # layout units, scale factor for the saved PNG
 
-BG = "#0E1116"
-PANEL = "#151A21"
-BORDER = "#2A313C"
-TRACK = "#222831"
-FG = "#E6EDF3"
-MUTED = "#8B949E"
-EMPTY = "#1A1F27"
-IDLE_BAR = "#3A414C"
 THEMES = {
     "amber": "#FFB547",
     "teal": "#2DD4BF",
@@ -248,25 +240,85 @@ def mix(a: str, b: str, t: float) -> str:
     return "#" + "".join(f"{round(x + (y - x) * t):02X}" for x, y in zip(ca, cb, strict=True))
 
 
-@dataclass(frozen=True)
-class Palette:
-    accent: str
-    heat: dict[str, str]
-    ramp: list[str]  # language bars, most used first
+# Every colour on the card, keyed by the name users pass to --color.
+COLOR_KEYS = {
+    "background": "card background, and the fill inside the outlined year",
+    "panel": "stat tile fill",
+    "border": "stat tile outline",
+    "text": "name, stat values, language names",
+    "muted": "labels, captions, month and hour ticks",
+    "accent": "default for every highlight key below that you do not set",
+    "avatar-ring": "ring around the avatar",
+    "year": "outline of the year",
+    "commits": "commit count",
+    "archetype": "peak-hour label",
+    "heatmap-empty": "days without contributions, and the outline of days still to come",
+    "heatmap-1": "lowest contribution quartile",
+    "heatmap-2": "second contribution quartile",
+    "heatmap-3": "third contribution quartile",
+    "heatmap-4": "highest contribution quartile",
+    "language-track": "empty part of each language bar",
+    "language-1": "most used language",
+    "language-2": "second language",
+    "language-3": "third language",
+    "language-4": "fourth language",
+    "language-5": "fifth language",
+    "hour-bar": "commits-by-hour bars",
+    "hour-peak": "the peak hour's bar",
+}
+HEAT_KEYS = {
+    "NONE": "heatmap-empty",
+    "FIRST_QUARTILE": "heatmap-1",
+    "SECOND_QUARTILE": "heatmap-2",
+    "THIRD_QUARTILE": "heatmap-3",
+    "FOURTH_QUARTILE": "heatmap-4",
+}
+HEX_RE = re.compile(r"#[0-9A-Fa-f]{6}")
+COLOR_ENTRY_RE = re.compile(r"\s*([a-z0-9-]+)\s*[=:]\s*[\"']?(#[0-9A-Fa-f]{6})[\"']?\s*")
 
-    @classmethod
-    def from_accent(cls, accent: str) -> Palette:
-        return cls(
-            accent=accent,
-            heat={
-                "NONE": EMPTY,
-                "FIRST_QUARTILE": mix(BG, accent, 0.28),
-                "SECOND_QUARTILE": mix(BG, accent, 0.52),
-                "THIRD_QUARTILE": mix(BG, accent, 0.78),
-                "FOURTH_QUARTILE": mix(accent, "#FFFFFF", 0.25),
-            },
-            ramp=[mix(BG, accent, t) for t in (1, 0.86, 0.72, 0.6, 0.48)],
-        )
+
+def parse_colors(entries: list[str]) -> dict[str, str]:
+    """Parse `key=#RRGGBB` entries; one argument may hold several, one per line."""
+    colors = {}
+    for line in (line for entry in entries for line in entry.splitlines()):
+        if not line.strip():
+            continue
+        m = COLOR_ENTRY_RE.fullmatch(line)
+        if not m:
+            raise SystemExit(f"--color expects key=#RRGGBB, got {line.strip()!r}")
+        if m.group(1) not in COLOR_KEYS:
+            raise SystemExit(f"unknown colour {m.group(1)!r}; choose from {', '.join(COLOR_KEYS)}")
+        colors[m.group(1)] = m.group(2).upper()
+    return colors
+
+
+def palette(accent: str, overrides: dict[str, str] | None = None) -> dict[str, str]:
+    """Monochrome palette built from one accent, with any per-key overrides applied on top."""
+    o = overrides or {}
+    accent = o.get("accent", accent)
+    bg = o.get("background", "#0E1116")
+    colors = {
+        "background": bg,
+        "panel": "#151A21",
+        "border": "#2A313C",
+        "text": "#E6EDF3",
+        "muted": "#8B949E",
+        "accent": accent,
+        "avatar-ring": accent,
+        "year": accent,
+        "commits": accent,
+        "archetype": accent,
+        "heatmap-empty": "#1A1F27",
+        "heatmap-1": mix(bg, accent, 0.28),
+        "heatmap-2": mix(bg, accent, 0.52),
+        "heatmap-3": mix(bg, accent, 0.78),
+        "heatmap-4": mix(accent, "#FFFFFF", 0.25),
+        "language-track": "#222831",
+        **{f"language-{i}": mix(bg, accent, t) for i, t in enumerate((1, 0.86, 0.72, 0.6, 0.48), 1)},
+        "hour-bar": "#3A414C",
+        "hour-peak": accent,
+    }
+    return colors | o
 
 
 @lru_cache
@@ -292,8 +344,9 @@ def sans(size: int, weight: str = "Bold") -> ImageFont.FreeTypeFont:
 class Canvas:
     """ImageDraw wrapper that takes coordinates in layout units."""
 
-    def __init__(self) -> None:
-        self.img = Image.new("RGB", (W * S, H * S), BG)
+    def __init__(self, colors: dict[str, str]) -> None:
+        self.colors = colors
+        self.img = Image.new("RGB", (W * S, H * S), colors["background"])
         self.d = ImageDraw.Draw(self.img)
 
     def box(self, x0: float, y0: float, x1: float, y1: float, fill: str, r: float = 0,
@@ -322,26 +375,27 @@ class Canvas:
         return make(size)
 
     def label(self, x: float, y: float, s: str, anchor: str = "ls") -> None:
-        self.text(x, y, s, mono(13, "Bold"), MUTED, tracking=1.2, anchor=anchor)
+        self.text(x, y, s, mono(13, "Bold"), self.colors["muted"], tracking=1.2, anchor=anchor)
 
 
 def hour_label(hour: int) -> str:
     return f"{hour % 12 or 12} {'AM' if hour < 12 else 'PM'}"
 
 
-def render(stats: Stats, accent: str = THEMES["teal"]) -> Image.Image:
-    c = Canvas()
-    p = Palette.from_accent(accent)
+def render(stats: Stats, p: dict[str, str]) -> Image.Image:
+    """Draw the card; `p` is a full palette from palette()."""
+    c = Canvas(p)
+    fg, muted = p["text"], p["muted"]
 
     # Header: avatar, name, and the year in outline.
     avatar = Image.open(io.BytesIO(stats.avatar)).convert("RGB").resize((72 * S, 72 * S))
     mask = Image.new("L", avatar.size, 0)
     ImageDraw.Draw(mask).ellipse((0, 0, *avatar.size), fill=255)
     c.img.paste(avatar, (40 * S, 40 * S), mask)
-    c.d.ellipse((40 * S, 40 * S, 112 * S, 112 * S), outline=p.accent, width=S * 2)
-    c.text(130, 72, stats.name, sans(30), FG)
-    c.text(130, 100, f"@{stats.login} · {stats.contributions:,} contributions", mono(15), MUTED)
-    c.text(1160, 108, str(stats.year), display(80), BG, anchor="rs", stroke=p.accent)
+    c.d.ellipse((40 * S, 40 * S, 112 * S, 112 * S), outline=p["avatar-ring"], width=S * 2)
+    c.text(130, 72, stats.name, sans(30), fg)
+    c.text(130, 100, f"@{stats.login} · {stats.contributions:,} contributions", mono(15), muted)
+    c.text(1160, 108, str(stats.year), display(80), p["background"], anchor="rs", stroke=p["year"])
     c.label(1160 - c.width(str(stats.year), display(80)) - 16, 104, "YEAR IN CODE", anchor="rs")
 
     # Full-width contribution heatmap, Sunday-first week columns, with the
@@ -355,57 +409,57 @@ def render(stats: Stats, accent: str = THEMES["teal"]) -> Image.Image:
         x = 40 + (day - first_sunday).days // 7 * pitch
         y = 156 + ((day.weekday() + 1) % 7) * pitch
         if day in levels:
-            c.box(x, y, x + pitch - 4, y + pitch - 4, p.heat[levels[day]], r=3)
+            c.box(x, y, x + pitch - 4, y + pitch - 4, p[HEAT_KEYS[levels[day]]], r=3)
         else:
-            c.box(x, y, x + pitch - 4, y + pitch - 4, BG, r=3, outline=EMPTY)
+            c.box(x, y, x + pitch - 4, y + pitch - 4, p["background"], r=3, outline=p["heatmap-empty"])
         if day.day == 1:
-            c.text(x, 146, MONTHS[day.month - 1][:3], mono(12), MUTED)
+            c.text(x, 146, MONTHS[day.month - 1][:3], mono(12), muted)
 
     # Stat tiles.
     has_commits = any(stats.commits_by_month)
     month = max(range(12), key=stats.commits_by_month.__getitem__)
     weekday = max(range(7), key=stats.commits_by_weekday.__getitem__)
     tiles = [
-        ("COMMITS", f"{stats.commits:,}", f"across {stats.repos} repos", p.accent),
-        ("PULL REQUESTS", f"{stats.merged_pull_requests:,}", "merged", FG),
-        ("LONGEST STREAK", str(stats.longest_streak), "days in a row", FG),
+        ("COMMITS", f"{stats.commits:,}", f"across {stats.repos} repos", p["commits"]),
+        ("PULL REQUESTS", f"{stats.merged_pull_requests:,}", "merged", fg),
+        ("LONGEST STREAK", str(stats.longest_streak), "days in a row", fg),
         ("BEST MONTH", MONTHS[month] if has_commits else "—",
-         f"{stats.commits_by_month[month]:,} commits" if has_commits else "", FG),
+         f"{stats.commits_by_month[month]:,} commits" if has_commits else "", fg),
         ("BEST DAY", WEEKDAY_NAMES[weekday] if has_commits else "—",
-         f"{stats.commits_by_weekday[weekday]:,} commits" if has_commits else "", FG),
+         f"{stats.commits_by_weekday[weekday]:,} commits" if has_commits else "", fg),
     ]
     tile_w = (1120 - 4 * 16) / len(tiles)
     for i, (label, value, sub, color) in enumerate(tiles):
         x = 40 + i * (tile_w + 16)
-        c.box(x, 324, x + tile_w, 434, PANEL, r=14, outline=BORDER)
+        c.box(x, 324, x + tile_w, 434, p["panel"], r=14, outline=p["border"])
         c.label(x + 18, 352, label)
         c.text(x + 18, 398, value, c.fit(value, 40, tile_w - 36, sans), color)
-        c.text(x + 18, 420, sub, mono(13), MUTED)
+        c.text(x + 18, 420, sub, mono(13), muted)
 
     # Languages, bars scaled to the top language.
     c.label(40, 482, "LANGUAGES")
     top = stats.languages[:5]
     for i, (name, share) in enumerate(top):
         y = 508 + i * 20
-        c.text(40, y, name, mono(14), FG)
-        c.box(170, y - 10, 540, y - 2, TRACK, r=4)
-        c.box(170, y - 10, 170 + max(8, 370 * share / top[0][1]), y - 2, p.ramp[i], r=4)
-        c.text(600, y, f"{share * 100:.0f}%", mono(14), MUTED, anchor="rs")
+        c.text(40, y, name, mono(14), fg)
+        c.box(170, y - 10, 540, y - 2, p["language-track"], r=4)
+        c.box(170, y - 10, 170 + max(8, 370 * share / top[0][1]), y - 2, p[f"language-{i + 1}"], r=4)
+        c.text(600, y, f"{share * 100:.0f}%", mono(14), muted, anchor="rs")
     if not top:
-        c.text(40, 508, "No commits yet", mono(14), MUTED)
+        c.text(40, 508, "No commits yet", mono(14), muted)
 
     # Commits by local hour of day.
     c.label(680, 482, "COMMITS BY HOUR")
     peak = max(stats.commits_by_hour)
     if peak:
         hour = stats.commits_by_hour.index(peak)
-        c.text(1160, 483, f"{archetype(hour)} · {hour_label(hour)}", sans(18), p.accent, anchor="rs")
+        c.text(1160, 483, f"{archetype(hour)} · {hour_label(hour)}", sans(18), p["archetype"], anchor="rs")
     for h, n in enumerate(stats.commits_by_hour):
         x = 680 + h * 20
         bar = 4 + 68 * n / peak if peak else 4
-        c.box(x, 572 - bar, x + 14, 572, p.accent if peak and n == peak else IDLE_BAR, r=3)
+        c.box(x, 572 - bar, x + 14, 572, p["hour-peak"] if peak and n == peak else p["hour-bar"], r=3)
         if h % 6 == 0:
-            c.text(x, 592, hour_label(h).replace(" ", "").lower()[:-1], mono(11), MUTED)
+            c.text(x, 592, hour_label(h).replace(" ", "").lower()[:-1], mono(11), muted)
 
     return c.img
 
@@ -465,6 +519,9 @@ def main() -> None:
     parser.add_argument("--tz", default="UTC", help="IANA time zone for year bounds and commit hours")
     parser.add_argument("--theme", default="teal",
                         help=f"accent colour: one of {', '.join(THEMES)}, or a #RRGGBB hex value")
+    parser.add_argument("--color", action="append", default=[], metavar="KEY=#RRGGBB",
+                        help="override one component's colour; repeatable, and one value may hold several lines. "
+                             f"Keys: {', '.join(COLOR_KEYS)}")
     parser.add_argument("--readme", type=Path, help="README whose git-wrapped block to keep current")
     parser.add_argument("--archive-dir", type=Path, default=Path("archive"), help="where final yearly cards go")
     parser.add_argument("--image-url", help="URL the README block shows for the current card (required with --readme)")
@@ -476,16 +533,17 @@ def main() -> None:
     tz = ZoneInfo(args.tz)
     year = args.year or datetime.now(tz).year
     accent = THEMES.get(args.theme, args.theme)
-    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", accent):
+    if not HEX_RE.fullmatch(accent):
         raise SystemExit(f"--theme must be one of {', '.join(THEMES)} or #RRGGBB, got {args.theme!r}")
+    colors = palette(accent, parse_colors(args.color))
 
     if args.readme:
         if not args.image_url:
             raise SystemExit("--image-url is required with --readme")
         update_readme(args.readme, year, args.image_url, args.archive_dir,
-                      lambda past: render(fetch(token, past, tz), accent))
+                      lambda past: render(fetch(token, past, tz), colors))
 
-    save(render(fetch(token, year, tz), accent), args.out)
+    save(render(fetch(token, year, tz), colors), args.out)
 
 
 if __name__ == "__main__":

@@ -34,6 +34,42 @@ def test_mix_blends_each_channel():
     assert gw.mix("#102030", "#2DD4bf", 1) == "#2DD4BF"
 
 
+def test_palette_covers_every_documented_key():
+    assert set(gw.palette("#2DD4BF")) == set(gw.COLOR_KEYS)
+
+
+def test_palette_accent_override_recolours_derived_keys_but_explicit_keys_win():
+    p = gw.palette("#2DD4BF", {"accent": "#FF0000", "hour-peak": "#00FF00"})
+    assert p["year"] == p["language-1"] == "#FF0000"
+    assert p["heatmap-2"] == gw.mix(p["background"], "#FF0000", 0.52)
+    assert p["hour-peak"] == "#00FF00"
+
+
+def test_palette_background_override_rederives_heatmap():
+    p = gw.palette("#2DD4BF", {"background": "#FFFFFF"})
+    assert p["heatmap-1"] == gw.mix("#FFFFFF", "#2DD4BF", 0.28)
+
+
+def test_parse_colors_accepts_lines_and_yaml_style_entries():
+    entries = ["heatmap-4=#ff0000", "  language-1: '#00ff00'\n\nhour-peak : \"#0000FF\"  \n"]
+    assert gw.parse_colors(entries) == {
+        "heatmap-4": "#FF0000",
+        "language-1": "#00FF00",
+        "hour-peak": "#0000FF",
+    }
+
+
+@pytest.mark.parametrize(
+    ("entry", "error"),
+    [("heatmap-9=#FF0000", "unknown colour 'heatmap-9'"),
+     ("year=#FFF", "expects key=#RRGGBB"),
+     ("year=red", "expects key=#RRGGBB")],
+)
+def test_parse_colors_rejects_bad_entries(entry, error):
+    with pytest.raises(SystemExit, match=error):
+        gw.parse_colors([entry])
+
+
 README = """# Me
 
 <!-- git-wrapped:start year={year} -->

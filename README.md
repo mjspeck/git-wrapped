@@ -90,11 +90,51 @@ The daily card goes to its own `git-wrapped` branch, which the publish step repl
 | `token` | required | Classic personal access token. The card shows what this token's owner can see. |
 | `output` | `git-wrapped.png` | Path for the rendered PNG. |
 | `theme` | `teal` | Accent colour: `teal`, `violet`, `sky`, `rose`, `green`, or `amber`, or any `#RRGGBB` hex code. |
+| `colors` | empty | Per-component colour overrides, one `key=#RRGGBB` per line. See [Colours](#colours). |
 | `timezone` | `UTC` | IANA time zone for year boundaries and commit hours. |
 | `year` | current year | Year to render. |
 | `readme` | empty | README with a git-wrapped block to keep on the current year. Leave empty to only render. |
 | `image-url` | empty | URL the README block shows for the current card. Required with `readme`. |
 | `archive-dir` | `archive` | Directory for each finished year's final card. |
+
+## Colours
+
+By default the card is monochrome: `theme` picks one accent, and the heatmap, language bars, and highlights are shades of it. To use other colours, set any component with the `colors` input. Keys you leave out keep their theme colour.
+
+```yaml
+- uses: mjspeck/git-wrapped@v1
+  with:
+    token: ${{ secrets.GIT_WRAPPED_TOKEN }}
+    theme: violet
+    colors: |
+      language-1=#3572A5
+      language-2=#3178C6
+      language-3=#F1E05A
+      hour-peak=#F97316
+```
+
+Locally, pass `--color key=#RRGGBB` once per key.
+
+| Key | Component |
+| --- | --- |
+| `background` | Card background, and the fill inside the outlined year |
+| `panel` | Stat tile fill |
+| `border` | Stat tile outline |
+| `text` | Name, stat values, language names |
+| `muted` | Labels, captions, month and hour ticks |
+| `accent` | Default for every highlight key below that you do not set; overrides `theme` |
+| `avatar-ring` | Ring around the avatar |
+| `year` | Outline of the year |
+| `commits` | Commit count |
+| `archetype` | Peak-hour label |
+| `heatmap-empty` | Days without contributions, and the outline of days still to come |
+| `heatmap-1` … `heatmap-4` | Contribution quartiles, lowest to highest |
+| `language-track` | Empty part of each language bar |
+| `language-1` … `language-5` | Language bars, most used first |
+| `hour-bar` | Commits-by-hour bars |
+| `hour-peak` | The peak hour's bar |
+
+The heatmap quartiles and language bars are blends of `accent` into `background`, so setting either of those keys re-derives them.
 
 ## Year rollover
 
